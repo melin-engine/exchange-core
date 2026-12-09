@@ -1342,7 +1342,7 @@ fn run_pipeline_bench(
     max_reject_pct: f64,
     cores: PipelineBenchCores,
 ) {
-    use melin_journal::BufferedWriter;
+    use melin_journal::{BufferedWriter, Prealloc};
 
     // Set up exchange with one instrument and funded account.
     let mut app = ServerApp(melin_ec::exchange::Exchange::with_capacity());
@@ -1371,7 +1371,9 @@ fn run_pipeline_bench(
 
     run_pipeline_inner(
         app,
-        BufferedWriter::create(&effective_journal).expect("create journal"),
+        // Fresh bench journal with no rotation threshold: the default
+        // reservation, as before this was a parameter.
+        BufferedWriter::create(&effective_journal, Prealloc::DEFAULT).expect("create journal"),
         cfg,
     );
 
@@ -1429,12 +1431,16 @@ fn run_pipeline_inner(
     let active_conns = Arc::new(AtomicU64::new(0));
     let mut out = build_pipeline_with_replication(
         app,
+        // Fresh journal: nothing dispatched yet.
+        melin_transport_core::TickWatermark::GENESIS,
         writer,
         group_commit_delay,
         active_conns,
         false, // no replication
         max_journal_batch,
         melin_journal::replication::REPLICATION_RING_CAPACITY,
+        // Default ring capacity, as before it was a parameter.
+        melin_transport_core::pipeline::RingCapacity::DEFAULT,
         // Every stage busy-spins — the production default on isolated
         // cores, and what this mode's own threads do too.
         melin_transport_core::pipeline::StageWaits::uniform(

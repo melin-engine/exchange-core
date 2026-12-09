@@ -104,7 +104,6 @@ fn event_feed_admits_a_client_key_and_refuses_a_replication_key() {
                 "--cores",
                 "none",
             ])
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
             .spawn()

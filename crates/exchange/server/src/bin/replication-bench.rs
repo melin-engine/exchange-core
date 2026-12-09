@@ -39,7 +39,7 @@ use melin_ec_server::exchange_app::ServerApp;
 use melin_ec_trading::trading_event::{TradingEvent, TradingRequest};
 #[allow(unused_imports)] // used by some feature combinations only
 use melin_journal::JournalWrite;
-use melin_journal::{AckPolicyByte, AckPolicyChange, JournalEvent};
+use melin_journal::{AckPolicyByte, AckPolicyChange, JournalEvent, Prealloc};
 use melin_pipeline::wait::WaitStrategy;
 use melin_server_runtime::ack_policy::AckPolicy;
 use melin_server_runtime::replication::{
@@ -52,6 +52,7 @@ type OutputSlot = melin_transport_core::pipeline::OutputSlot<
     melin_ec_types::types::QueryResponse,
 >;
 use melin_ec_types::types::{AccountId, CurrencyId};
+use melin_transport_core::divergence::{DivergenceLatch, FsSync};
 use melin_transport_core::pipeline::{StageWaits, build_pipeline_with_replication};
 use melin_transport_core::replica_presence::ReplicaPresence;
 use melin_transport_core::{JournaledApp, NodeStore};
@@ -368,6 +369,7 @@ fn main() {
     let engine = JournaledApp::<ServerApp, melin_journal::BufferedWriter<_>>::create(
         ServerApp(melin_ec::exchange::Exchange::with_capacity()),
         &primary_journal,
+        Prealloc::DEFAULT,
     )
     .expect("create primary journal");
     let (exchange, writer) = engine.into_parts();
@@ -377,12 +379,15 @@ fn main() {
 
     let pipeline = build_pipeline_with_replication(
         exchange,
+        // Fresh journal: nothing dispatched yet.
+        melin_transport_core::TickWatermark::GENESIS,
         writer,
         Duration::ZERO,
         Arc::clone(&active_connections),
         true, // enable_replication
         MAX_JOURNAL_BATCH,
         REPLICATION_RING_SIZE,
+        melin_transport_core::pipeline::RingCapacity::DEFAULT,
         StageWaits::uniform(wait),
         false, // enable_event_publisher
         false, // enable_shadow
@@ -495,13 +500,21 @@ fn main() {
             .count()
     };
 
+    // The derived `primary.snapshot`, which the bench never writes.
+    let primary_store =
+        NodeStore::resolve(primary_journal.clone(), None).expect("resolve primary store");
+    let primary_latch = DivergenceLatch::new(
+        Arc::clone(&primary_fence),
+        Arc::clone(&shutdown),
+        primary_store.divergence_marker(),
+        Arc::new(FsSync),
+    );
     let sender_config = Sender {
         listener,
         repl_consumer_1,
         repl_consumer_2,
         replica_slots: Arc::clone(&replica_slots),
-        // The derived `primary.snapshot`, which the bench never writes.
-        store: NodeStore::resolve(primary_journal.clone(), None).expect("resolve primary store"),
+        store: primary_store,
         authorized_keys: Arc::clone(&authorized_keys),
         evict_flags: replication_ring_progress.evict_flags.clone(),
         active_flags: replication_ring_progress.active_flags.clone(),
@@ -513,6 +526,7 @@ fn main() {
         batch_size: BATCH_SIZE,
         heartbeat_secs: HEARTBEAT_SECS,
         fence_state: Arc::clone(&primary_fence),
+        latch: primary_latch,
     };
 
     let s = Arc::clone(&repl_shutdown);
@@ -565,11 +579,17 @@ fn main() {
         let replica_store = NodeStore::resolve(tmp_root.join(format!("replica-{i}.journal")), None)
             .expect("resolve replica store");
         let s = Arc::clone(&repl_shutdown);
+        let replica_fence = Arc::new(melin_transport_core::fence::FenceState::new(0));
+        let replica_latch = DivergenceLatch::new(
+            Arc::clone(&replica_fence),
+            Arc::clone(&repl_shutdown),
+            replica_store.divergence_marker(),
+            Arc::new(FsSync),
+        );
         // Fresh handles: nothing promoted, tip not yet trustworthy, link
         // down until the handshake completes. The bench never files a
         // promotion — it measures steady-state streaming, not failover.
-        let control = ReplicaControlPlane::new();
-        let replica_fence = Arc::new(melin_transport_core::fence::FenceState::new(0));
+        let control = ReplicaControlPlane::new(replica_latch);
         let handle = std::thread::Builder::new()
             .name(format!("bench-repl-receiver-{i}"))
             .spawn(move || {
@@ -581,9 +601,11 @@ fn main() {
                     &control,
                     3_000_000, // snapshot_interval_ms (effectively never)
                     cores,
+                    melin_transport_core::pipeline::RingCapacity::DEFAULT,
                     // Zero-fill staging, the production default; the
                     // bench measures streaming, not segment rotation.
                     melin_journal::StagingMode::default(),
+                    Prealloc::DEFAULT,
                     std::time::Duration::ZERO,
                     8, // pipeline_depth
                     replica_fence,
@@ -593,6 +615,9 @@ fn main() {
                         accounts: 0,
                         instruments: 0,
                     },
+                    // No digest encoder: output digests are off for this
+                    // throughput measurement.
+                    None,
                 );
             })
             .expect("spawn run_receiver");
