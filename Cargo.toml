@@ -12,7 +12,17 @@ resolver = "3"
 # this file. Keep the two in lockstep: a member's inherited version and the
 # version requirement its dependents resolve against must always match.
 version = "0.21.0"
-license-file = "LICENSE"
+# SPDX identifier only. `license-file` is deliberately absent: setting both
+# makes cargo warn ("only one of `license` or `license-file` is necessary")
+# on every invocation, for every member.
+#
+# Without it cargo does not copy the root LICENSE into a published crate,
+# and Apache-2.0 §4(a) requires the licence text to go with every copy. So
+# each member's LICENSE is a symlink to the root one: `cargo package`
+# follows the link and packs the file's contents, and a link cannot drift
+# from the root the way a copy can. `scripts/release.sh` refuses to release
+# a publishable crate whose LICENSE does not resolve to the root.
+license = "Apache-2.0"
 repository = "https://github.com/melin-engine/exchange-core"
 homepage = "https://github.com/melin-engine/exchange-core"
 authors = ["P.L.S.C."]

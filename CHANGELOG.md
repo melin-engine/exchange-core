@@ -31,6 +31,13 @@ nodes as before.
 
 ### Changed
 
+- **Exchange Core is Apache-2.0** (was BUSL-1.1), every crate in the
+  workspace. Everything published under BUSL-1.1 before, releases up
+  to and including 0.21.0 and the repository's earlier commits alike,
+  is licensed under Apache-2.0 as well, without waiting for its Change
+  Date. No commercial licence is needed for production use of any
+  version. Contributions are accepted under Apache-2.0 too, and no
+  longer need a Contributor License Agreement.
 - **A replica whose output differs from its primary's stops the whole
   cluster** *(sequencer)*. Every node digests the reports it produces;
   a mismatch fences every node, writes a marker beside its journal,
