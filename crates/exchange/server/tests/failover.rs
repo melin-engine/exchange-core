@@ -742,8 +742,7 @@ fn spawn_primary_with_extra_env(
     command
         .args(&args)
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .env("MELIN_JOURNAL_PREALLOC_MIB", "4");
+        .stderr(Stdio::inherit());
     for (k, v) in extra_env {
         command.env(k, v);
     }
@@ -802,8 +801,7 @@ fn spawn_standalone_with_extra_env(
     command
         .args(&args)
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .env("MELIN_JOURNAL_PREALLOC_MIB", "4");
+        .stderr(Stdio::inherit());
     for (k, v) in extra_env {
         command.env(k, v);
     }
@@ -936,8 +934,7 @@ fn spawn_replica_named_with_extra_env(
     command
         .args(&args)
         .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .env("MELIN_JOURNAL_PREALLOC_MIB", "4");
+        .stderr(Stdio::inherit());
     for (k, v) in extra_env {
         command.env(k, v);
     }
@@ -2005,7 +2002,6 @@ fn refused_duplicate_is_absent_from_snapshot_and_replay() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn node");
         ServerProcess {
@@ -2653,7 +2649,6 @@ fn replacement_replica_catches_up_from_journal() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn replacement replica");
         ServerProcess {
@@ -2780,7 +2775,6 @@ fn catchup_with_fills_during_gap() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn replacement");
         ServerProcess {
@@ -2894,7 +2888,6 @@ fn catchup_then_immediate_failover() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn replacement");
         ServerProcess {
@@ -3009,7 +3002,6 @@ fn fresh_replica_full_catchup() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn fresh replacement");
         ServerProcess {
@@ -3128,7 +3120,6 @@ fn snapshot_transfer_when_archives_purged() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn primary");
         ServerProcess {
@@ -3206,7 +3197,6 @@ fn snapshot_transfer_when_archives_purged() {
             ])
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .spawn()
             .expect("spawn primary2");
         ServerProcess {
@@ -3598,11 +3588,13 @@ fn rotation_soak_under_load() {
     {
         use melin_ec_trading::trading_event::TradingRequest;
         use melin_journal::BufferedWriter;
+        use melin_journal::test_utils::PREALLOC;
         use melin_transport_core::JournaledApp;
 
         let recovered = JournaledApp::<ServerApp, BufferedWriter<TradingRequest>>::recover(
             ServerApp(melin_ec::exchange::Exchange::with_capacity()),
             &replica_journal,
+            PREALLOC,
         )
         .expect("replica journal must recover through the production path");
         assert_eq!(

@@ -40,6 +40,7 @@ use melin_ec_trading::trading_event::{TradingEvent, TradingRequest};
 use melin_journal::BufferedWriter;
 use melin_journal::JournalEvent;
 use melin_journal::JournalWrite;
+use melin_journal::Prealloc;
 
 #[derive(Parser)]
 struct Args {
@@ -64,7 +65,7 @@ fn main() {
     // A missing file is the expected state on a fresh run.
     let _ = std::fs::remove_file(&journal_path);
 
-    let writer = BufferedWriter::create(&journal_path).expect("create journal");
+    let writer = BufferedWriter::create(&journal_path, Prealloc::DEFAULT).expect("create journal");
     run_sync_mode(writer, args.events, args.batch_size, &journal_path);
 }
 

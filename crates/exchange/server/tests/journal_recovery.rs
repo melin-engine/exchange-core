@@ -11,6 +11,7 @@ mod tests {
     use std::num::NonZeroU64;
     use std::path::Path;
 
+    use melin_journal::test_utils::PREALLOC;
     use melin_journal::{JournalError, JournalEvent, JournalWrite};
     use melin_transport_core::journaled_app::{JournaledApp, JournaledAppError};
     use melin_transport_core::snapshot;
@@ -49,13 +50,15 @@ mod tests {
     impl TestExchange {
         /// Fresh exchange + fresh journal at `path`.
         fn create(path: &Path) -> Result<Self, JournaledAppError> {
-            JournaledApp::create(App(Exchange::with_capacity()), path).map(|inner| Self { inner })
+            JournaledApp::create(App(Exchange::with_capacity()), path, PREALLOC)
+                .map(|inner| Self { inner })
         }
 
         /// Walk every archived segment then the live segment, replaying
         /// every event into a fresh `Exchange`.
         fn recover(path: &Path) -> Result<Self, JournaledAppError> {
-            JournaledApp::recover(App(Exchange::with_capacity()), path).map(|inner| Self { inner })
+            JournaledApp::recover(App(Exchange::with_capacity()), path, PREALLOC)
+                .map(|inner| Self { inner })
         }
 
         /// Load `Exchange` state from a snapshot, then replay the
@@ -64,7 +67,7 @@ mod tests {
             snapshot_path: &Path,
             journal_path: &Path,
         ) -> Result<Self, JournaledAppError> {
-            JournaledApp::recover_from_snapshot(snapshot_path, journal_path)
+            JournaledApp::recover_from_snapshot(snapshot_path, journal_path, PREALLOC)
                 .map(|inner| Self { inner })
         }
 
@@ -567,7 +570,7 @@ mod tests {
         // Write journal entries under the key, each carrying its request
         // sequence in the event.
         {
-            let mut writer = BufferedWriter::<TradingRequest>::create(&path).unwrap();
+            let mut writer = BufferedWriter::<TradingRequest>::create(&path, PREALLOC).unwrap();
             let ts = melin_app::unix_epoch_nanos();
             writer
                 .batch_append_with_ts(
@@ -619,7 +622,7 @@ mod tests {
         let key_hash: u64 = 0xD0D0;
 
         {
-            let mut writer = BufferedWriter::<TradingRequest>::create(&path).unwrap();
+            let mut writer = BufferedWriter::<TradingRequest>::create(&path, PREALLOC).unwrap();
             let ts = melin_app::unix_epoch_nanos();
             let deposit = TradingEvent::Deposit {
                 account: ACCT_A,
@@ -680,7 +683,8 @@ mod tests {
 
         // Create journaled exchange, write events with key_hash.
         {
-            let mut writer = BufferedWriter::<TradingRequest>::create(&journal_path).unwrap();
+            let mut writer =
+                BufferedWriter::<TradingRequest>::create(&journal_path, PREALLOC).unwrap();
             let ts = melin_app::unix_epoch_nanos();
             writer
                 .batch_append_with_ts(

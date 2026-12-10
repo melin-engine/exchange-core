@@ -18,11 +18,54 @@ full detail behind entries marked *(sequencer)*.
 
 ## [Unreleased]
 
-This release adopts sequencer 0.22.0, which only makes runtime internals
-private; the [0.22.0 section of its
-changelog](https://github.com/melin-engine/melin/blob/main/CHANGELOG.md#0220---2026-10-21)
-has the detail. Nothing changes on the wire, on disk or in a node's
-configuration.
+This release adopts sequencer 0.23.0; the
+[0.23.0 section of its
+changelog](https://github.com/melin-engine/melin/blob/main/CHANGELOG.md#0230---2026-12-07)
+has the detail. Upgrading is a cluster-wide stop: the replication
+protocol (9) and the raft control-plane protocol (1) both change, so
+stop every node, upgrade all of them together, and restart on the
+existing journals and snapshots. An older release refuses a journal or
+snapshot written by this one, and a node refuses a peer of another
+release in either direction. Upgrade clients and gateways with the
+nodes as before.
+
+### Changed
+
+- **A replica whose output differs from its primary's stops the whole
+  cluster** *(sequencer)*. Every node digests the reports it produces;
+  a mismatch fences every node, writes a marker beside its journal,
+  and a node with that marker refuses to start. The way back is a new
+  cluster. `--no-output-digests` turns the checking off, with a
+  warning at startup. `melin_output_checks_total` on a replica's health
+  endpoint counts the windows found equal to its primary's.
+- **Snapshots are written in framing version 5**, which records the
+  time last handed to the application. Versions 1 to 4 are still read;
+  a release before this one cannot read a version 5 snapshot.
+- **A cluster has at most three raft voters** *(sequencer)*: the
+  primary and one per replica slot. A node refuses to start with more
+  `--raft-peer` entries, or with a stored membership holding more
+  voters.
+- **The last surviving replica no longer auto-promotes** under
+  `--raft-auto-promote`; a replica that has lost its majority refuses
+  and recovery is a manual `PROMOTE`.
+- **Journal disk reservation is per journal**, sized from the node's
+  `--max-journal-mib` threshold. The `MELIN_JOURNAL_PREALLOC_MIB`
+  environment variable is removed.
+- **New node flags** *(sequencer)*: `--ring-capacity` (input and
+  output ring slots, default unchanged), `--no-output-digests`, and a
+  `p` wait suffix in `--cores` (for example `journal-seq=7p`) for
+  idle threads that park instead of spinning. Unpinned threads now
+  park when idle too.
+- **The sequencer's crates are now Apache-2.0** (was BUSL-1.1),
+  including earlier releases; no commercial licence is needed for
+  production use. Key handling moves to ed25519-dalek 3; keys and
+  signatures are unchanged on the wire, so clients and nodes on either
+  side of the upgrade still authenticate each other.
+- **Rust dependents:** code that builds the sequencer's pipeline or
+  journal APIs directly (`build_pipeline_with_replication`,
+  `JournaledApp::create`/`recover`, `run_receiver`, `Sender`,
+  `ReplicaControlPlane::new`) needs the new `TickWatermark`,
+  `RingCapacity`, `Prealloc` and `DivergenceLatch` arguments.
 
 ## [0.21.0] - 2026-10-21
 

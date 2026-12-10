@@ -89,7 +89,6 @@ fn a_request_the_key_may_not_send_is_refused_and_the_connection_kept() {
                 "--cores",
                 "none",
             ])
-            .env("MELIN_JOURNAL_PREALLOC_MIB", "4")
             .stdout(Stdio::inherit())
             .stderr(Stdio::inherit())
             .spawn()
