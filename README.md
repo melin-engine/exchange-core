@@ -2,8 +2,6 @@
 
 An exchange core built on the [Melin sequencer](https://github.com/melin-engine/melin). Handles order matching, account balances, risk controls, circuit breakers, fee schedules, and market data. The full critical path from order ingestion to durable execution.
 
-**Design partners wanted.** We are looking for one or two design partners willing to run Melin in a non-critical capacity (internal crossing, a new instrument, a parallel-run alongside an existing engine) in exchange for direct engineering support and influence over the roadmap. Get in touch: [contact@melin-engine.com](mailto:contact@melin-engine.com).
-
 ## Performance
 
 The single-threaded exchange core (order matching, risk checks, balance updates, fee calculation) with no network, journal, or replication. Measures the `Exchange::execute()` hot path on a single core under realistic order flow; 30 s measurement window after 10 s warmup. Single AMD EPYC 9255 (24C Zen 5, SMT off).
@@ -76,12 +74,10 @@ End-to-end numbers (including journal, replication, and network) are in the [seq
 
 ## License
 
-Licensed under the [Business Source License 1.1](LICENSE). Production use requires a commercial license from P.L.S.C. Contact [contact@melin-engine.com](mailto:contact@melin-engine.com).
-
-Each version of the Licensed Work converts to Apache License, Version 2.0 on the fourth anniversary of its first public distribution.
+Licensed under the [Apache License, Version 2.0](LICENSE).
 
 ## Contributing
 
 Bug fixes and correctness improvements are welcome. Feature PRs will likely be closed.
 
-By submitting a pull request, you agree to the terms of our [Contributor License Agreement](CLA.md).
+A contribution submitted for inclusion is licensed under the Apache License, Version 2.0, as its section 5 sets out, with no further terms.
